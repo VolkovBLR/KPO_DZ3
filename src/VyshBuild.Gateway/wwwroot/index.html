@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VyshBuild reports</title>
+  <style>
+    :root { color-scheme: light; font: 15px/1.5 system-ui, sans-serif; color: #202938; background: #f4f7fb; }
+    body { max-width: 1100px; margin: 3rem auto; padding: 0 1.25rem; }
+    h1 { margin-bottom: .25rem; }
+    .muted { color: #64748b; }
+    form { display: flex; gap: .75rem; margin: 2rem 0 1rem; }
+    input, button { font: inherit; border-radius: 6px; padding: .65rem .8rem; }
+    input { border: 1px solid #cbd5e1; min-width: 18rem; }
+    button { border: 0; background: #2563eb; color: white; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .cards { display: flex; gap: .75rem; margin: 1rem 0; }
+    .card { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: .8rem 1rem; min-width: 8rem; }
+    .card strong { display: block; font-size: 1.4rem; }
+    .notice { min-height: 1.5rem; color: #b91c1c; }
+    .table-wrap { overflow-x: auto; background: white; border: 1px solid #e2e8f0; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: .8rem; text-align: left; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    th { background: #f8fafc; font-size: .85rem; }
+    tr:last-child td { border-bottom: 0; }
+    .badge { display: inline-block; border-radius: 999px; padding: .15rem .55rem; background: #e2e8f0; white-space: nowrap; }
+    .ok { color: #166534; background: #dcfce7; }
+    .bad { color: #991b1b; background: #fee2e2; }
+    a { color: #1d4ed8; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ВышBuild build reports</h1>
+    <p class="muted">Submission status and structural analysis results by assignment.</p>
+  </header>
+  <form id="lookup">
+    <label for="assignmentId">Assignment ID</label>
+    <input id="assignmentId" name="assignmentId" required placeholder="e.g. oop-homework-1">
+    <button id="load" type="submit">Load reports</button>
+  </form>
+  <p id="notice" class="notice" role="status"></p>
+  <section class="cards" aria-label="Report totals">
+    <div class="card"><span class="muted">Submissions</span><strong id="total">—</strong></div>
+    <div class="card"><span class="muted">Passed</span><strong id="passed">—</strong></div>
+    <div class="card"><span class="muted">Rejected / pending</span><strong id="other">—</strong></div>
+  </section>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Student</th><th>Submission</th><th>File</th><th>Status</th><th>Success</th><th>Details</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="muted">Enter an assignment ID to load its reports.</td></tr></tbody>
+    </table>
+  </div>
+  <p class="muted">API docs: <a href="/docs">/docs</a> · OpenAPI: <a href="/openapi/v1.json">/openapi/v1.json</a></p>
+  <script>
+    const form = document.querySelector("#lookup");
+    const input = document.querySelector("#assignmentId");
+    const button = document.querySelector("#load");
+    const notice = document.querySelector("#notice");
+    const rows = document.querySelector("#rows");
+    const display = value => value == null || value === "" ? "—" : String(value);
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const assignmentId = input.value.trim();
+      if (!assignmentId) return;
+      button.disabled = true;
+      notice.textContent = "";
+      rows.replaceChildren();
+      try {
+        const response = await fetch(`/api/assignments/${encodeURIComponent(assignmentId)}/reports`);
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.detail || payload.title || `Request failed (${response.status})`);
+        document.querySelector("#total").textContent = payload.count;
+        const passed = payload.reports.filter(report => report.success === true).length;
+        document.querySelector("#passed").textContent = passed;
+        document.querySelector("#other").textContent = payload.count - passed;
+        if (!payload.reports.length) {
+          const row = rows.insertRow();
+          const cell = row.insertCell();
+          cell.colSpan = 6;
+          cell.className = "muted";
+          cell.textContent = "No submissions found for this assignment.";
+          return;
+        }
+        for (const report of payload.reports) {
+          const row = rows.insertRow();
+          for (const value of [report.studentId, report.submissionId, report.fileName]) {
+            row.insertCell().textContent = display(value);
+          }
+          const status = row.insertCell();
+          const badge = document.createElement("span");
+          badge.className = `badge ${report.success === true ? "ok" : report.success === false ? "bad" : ""}`;
+          badge.textContent = display(report.status);
+          status.append(badge);
+          row.insertCell().textContent = report.success == null ? "—" : report.success ? "Yes" : "No";
+          row.insertCell().textContent = display(report.detail);
+        }
+      } catch (error) {
+        notice.textContent = error.message;
+        document.querySelector("#total").textContent = "—";
+        document.querySelector("#passed").textContent = "—";
+        document.querySelector("#other").textContent = "—";
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

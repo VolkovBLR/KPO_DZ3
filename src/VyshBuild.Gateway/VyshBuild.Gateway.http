@@ -1,0 +1,11 @@
+@VyshBuild.Gateway_HostAddress = http://localhost:5071
+
+GET {{VyshBuild.Gateway_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{VyshBuild.Gateway_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

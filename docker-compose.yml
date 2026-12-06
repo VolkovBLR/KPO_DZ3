@@ -1,0 +1,48 @@
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: src/VyshBuild.Gateway/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      FileStoreUrl: http://filestore:8081/
+      AnalyzerUrl: http://analyzer:8082/
+      StoragePath: /data/submissions.json
+    ports:
+      - "8080:8080"
+    depends_on:
+      - filestore
+      - analyzer
+    volumes:
+      - gateway-data:/data
+    restart: unless-stopped
+
+  filestore:
+    build:
+      context: .
+      dockerfile: src/VyshBuild.FileStore/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8081
+      StoragePath: /data/files
+    volumes:
+      - filestore-data:/data
+    restart: unless-stopped
+
+  analyzer:
+    build:
+      context: .
+      dockerfile: src/VyshBuild.Analyzer/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8082
+      FileStoreUrl: http://filestore:8081/
+      StoragePath: /data/reports.json
+    depends_on:
+      - filestore
+    volumes:
+      - analyzer-data:/data
+    restart: unless-stopped
+
+volumes:
+  gateway-data:
+  filestore-data:
+  analyzer-data:

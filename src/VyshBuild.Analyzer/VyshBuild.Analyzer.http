@@ -1,0 +1,11 @@
+@VyshBuild.Analyzer_HostAddress = http://localhost:5226
+
+GET {{VyshBuild.Analyzer_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{VyshBuild.Analyzer_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
